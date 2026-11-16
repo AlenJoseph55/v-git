@@ -168,3 +168,72 @@ impl ThreeWayMerger {
         Ok(merged)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn create_test_snapshot(items: Vec<ClipItem>) -> Snapshot {
+        let mut tracks = BTreeMap::new();
+        tracks.insert(
+            "V1".to_string(),
+            Track {
+                track_type: "video".to_string(),
+                index: 1,
+                items,
+            },
+        );
+        Snapshot {
+            version: 1,
+            timeline_name: "Test".to_string(),
+            frame_rate: 24.0,
+            start_timecode: "01:00:00:00".to_string(),
+            tracks,
+        }
+    }
+
+    #[test]
+    fn test_merge_independent_additions() {
+        let item1 = ClipItem {
+            id: "uuid-1".to_string(),
+            source_hash: "blake3:hash1".to_string(),
+            name: "Clip 1".to_string(),
+            in_frame: 0,
+            out_frame: 100,
+            record_frame: 0,
+            duration_frames: 100,
+            after: None,
+            split_from: None,
+        };
+
+        let base = create_test_snapshot(vec![item1.clone()]);
+
+        // Branch A trims item 1
+        let mut item1_trimmed = item1.clone();
+        item1_trimmed.in_frame = 10;
+        let branch_a = create_test_snapshot(vec![item1_trimmed]);
+
+        // Branch B appends item 2
+        let item2 = ClipItem {
+            id: "uuid-2".to_string(),
+            source_hash: "blake3:hash2".to_string(),
+            name: "Clip 2".to_string(),
+            in_frame: 0,
+            out_frame: 50,
+            record_frame: 100,
+            duration_frames: 50,
+            after: Some("uuid-1".to_string()),
+            split_from: None,
+        };
+        let branch_b = create_test_snapshot(vec![item1.clone(), item2]);
+
+        let merged = ThreeWayMerger::merge(&base, &branch_a, &branch_b).expect("Should auto-merge");
+        let v1_items = &merged.tracks["V1"].items;
+
+        assert_eq!(v1_items.len(), 2);
+        assert_eq!(v1_items[0].id, "uuid-1");
+        assert_eq!(v1_items[0].in_frame, 10); // Branch A's trim preserved
+        assert_eq!(v1_items[1].id, "uuid-2"); // Branch B's insertion merged
+        assert_eq!(v1_items[1].after, Some("uuid-1".to_string()));
+    }
+}

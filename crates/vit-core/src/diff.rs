@@ -146,3 +146,73 @@ impl SnapshotDiffer {
         ops
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Track;
+
+    fn create_test_snapshot(items: Vec<ClipItem>) -> Snapshot {
+        let mut tracks = BTreeMap::new();
+        tracks.insert(
+            "V1".to_string(),
+            Track {
+                track_type: "video".to_string(),
+                index: 1,
+                items,
+            },
+        );
+        Snapshot {
+            version: 1,
+            timeline_name: "Test".to_string(),
+            frame_rate: 24.0,
+            start_timecode: "01:00:00:00".to_string(),
+            tracks,
+        }
+    }
+
+    #[test]
+    fn test_diff_detects_insertion_and_trim() {
+        let item1 = ClipItem {
+            id: "uuid-1".to_string(),
+            source_hash: "blake3:hash1".to_string(),
+            name: "Clip 1".to_string(),
+            in_frame: 0,
+            out_frame: 100,
+            record_frame: 0,
+            duration_frames: 100,
+            after: None,
+            split_from: None,
+        };
+
+        let snap_parent = create_test_snapshot(vec![item1.clone()]);
+
+        let mut item1_trimmed = item1.clone();
+        item1_trimmed.in_frame = 20;
+
+        let item2 = ClipItem {
+            id: "uuid-2".to_string(),
+            source_hash: "blake3:hash2".to_string(),
+            name: "Clip 2".to_string(),
+            in_frame: 0,
+            out_frame: 50,
+            record_frame: 100,
+            duration_frames: 50,
+            after: Some("uuid-1".to_string()),
+            split_from: None,
+        };
+
+        let snap_child = create_test_snapshot(vec![item1_trimmed, item2]);
+
+        let ops = SnapshotDiffer::diff(Some(&snap_parent), &snap_child);
+        assert_eq!(ops.len(), 2);
+
+        let trim_op = ops.iter().find(|o| o.op == "trim_clip").unwrap();
+        assert_eq!(trim_op.clip_id, "uuid-1");
+        assert_eq!(trim_op.in_frame, Some(20));
+
+        let insert_op = ops.iter().find(|o| o.op == "insert_clip").unwrap();
+        assert_eq!(insert_op.clip_id, "uuid-2");
+        assert_eq!(insert_op.after, Some("uuid-1".to_string()));
+    }
+}
