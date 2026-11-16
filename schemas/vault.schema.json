@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VitVaultIndex",
+  "description": "Content-addressed immutable index of media assets referenced by projects.",
+  "type": "object",
+  "required": ["version", "assets"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "assets": {
+      "type": "object",
+      "description": "Assets keyed by BLAKE3 hash ('blake3:<64 hex chars>')",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["hash", "file_path", "file_size_bytes", "last_modified_timestamp"],
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Absolute path to the original media file"
+          },
+          "file_size_bytes": {
+            "type": "integer"
+          },
+          "last_modified_timestamp": {
+            "type": "number"
+          },
+          "duration_frames": {
+            "type": ["integer", "null"]
+          },
+          "fps": {
+            "type": ["number", "null"]
+          },
+          "codec": {
+            "type": ["string", "null"]
+          },
+          "resolution": {
+            "type": ["string", "null"]
+          }
+        }
+      }
+    }
+  }
+}

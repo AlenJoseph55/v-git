@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VitDerivedOperations",
+  "description": "Semantic operations derived by diffing two canonical snapshots. Used for diff visualization and 3-way merge resolution.",
+  "type": "object",
+  "required": ["parent_version", "target_version", "operations"],
+  "properties": {
+    "parent_version": {
+      "type": ["string", "null"]
+    },
+    "target_version": {
+      "type": "string"
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["op", "clip_id", "track"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["insert_clip", "remove_clip", "move_clip", "trim_clip", "split_clip"]
+          },
+          "clip_id": {
+            "type": "string",
+            "description": "Target VIT UUID"
+          },
+          "track": {
+            "type": "string",
+            "description": "Track ID, e.g. V1, A1"
+          },
+          "source_hash": {
+            "type": "string"
+          },
+          "after": {
+            "type": ["string", "null"],
+            "description": "Neighbor anchor: preceding item UUID on the track (null if placed at track head)"
+          },
+          "in_frame": {
+            "type": "integer"
+          },
+          "out_frame": {
+            "type": "integer"
+          },
+          "record_frame": {
+            "type": "integer"
+          },
+          "duration_frames": {
+            "type": "integer"
+          },
+          "new_ids": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "For split_clip: the 2 resulting item UUIDs"
+          },
+          "split_at_frame": {
+            "type": "integer",
+            "description": "For split_clip: cut point frame relative to timeline or clip"
+          }
+        }
+      }
+    }
+  }
+}

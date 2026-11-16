@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VitCanonicalSnapshot",
+  "description": "Full state snapshot of a video project timeline representing the source of truth at a commit.",
+  "type": "object",
+  "required": ["version", "timeline_name", "frame_rate", "tracks"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "description": "Schema version, currently 1"
+    },
+    "timeline_name": {
+      "type": "string"
+    },
+    "frame_rate": {
+      "type": "number",
+      "description": "Timeline playback frame rate (e.g. 24, 25, 29.97, 60)"
+    },
+    "start_timecode": {
+      "type": "string",
+      "default": "01:00:00:00"
+    },
+    "tracks": {
+      "type": "object",
+      "description": "Tracks keyed by track identifier, e.g., 'V1', 'V2', 'A1', 'A2'",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["track_type", "index", "items"],
+        "properties": {
+          "track_type": {
+            "type": "string",
+            "enum": ["video", "audio"]
+          },
+          "index": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "source_hash", "in_frame", "out_frame", "record_frame", "duration_frames"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Permanent VIT UUID"
+                },
+                "source_hash": {
+                  "type": "string",
+                  "description": "BLAKE3 hash of source media in vault"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "in_frame": {
+                  "type": "integer",
+                  "description": "Source media start frame"
+                },
+                "out_frame": {
+                  "type": "integer",
+                  "description": "Source media end frame"
+                },
+                "record_frame": {
+                  "type": "integer",
+                  "description": "Placement start frame on timeline"
+                },
+                "duration_frames": {
+                  "type": "integer"
+                },
+                "after": {
+                  "type": ["string", "null"],
+                  "description": "UUID of preceding item on this track (null if first)"
+                },
+                "split_from": {
+                  "type": ["string", "null"],
+                  "description": "Parent UUID if created from a split"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
