@@ -5,10 +5,7 @@ use crate::model::{ClipItem, DerivedOperation, Snapshot};
 pub struct SnapshotDiffer;
 
 impl SnapshotDiffer {
-    pub fn diff(
-        parent: Option<&Snapshot>,
-        current: &Snapshot,
-    ) -> Vec<DerivedOperation> {
+    pub fn diff(parent: Option<&Snapshot>, current: &Snapshot) -> Vec<DerivedOperation> {
         let mut ops = Vec::new();
 
         let empty_tracks = BTreeMap::new();
@@ -27,8 +24,12 @@ impl SnapshotDiffer {
             let p_track = parent_tracks.get(&track_id);
             let c_track = current.tracks.get(&track_id);
 
-            let p_items: Vec<&ClipItem> = p_track.map(|t| t.items.iter().collect()).unwrap_or_default();
-            let c_items: Vec<&ClipItem> = c_track.map(|t| t.items.iter().collect()).unwrap_or_default();
+            let p_items: Vec<&ClipItem> = p_track
+                .map(|t| t.items.iter().collect())
+                .unwrap_or_default();
+            let c_items: Vec<&ClipItem> = c_track
+                .map(|t| t.items.iter().collect())
+                .unwrap_or_default();
 
             let mut p_map: BTreeMap<&str, &ClipItem> = BTreeMap::new();
             for item in &p_items {
@@ -40,17 +41,19 @@ impl SnapshotDiffer {
                 c_map.insert(&item.id, item);
             }
 
-            // Check for removals
+            let mut emitted_split_parents = BTreeSet::new();
+
+            // Check for removals & splits
             for p_item in &p_items {
                 if !c_map.contains_key(p_item.id.as_str()) {
-                    // Check if this removed item was split into new items in current
                     let split_children: Vec<&ClipItem> = c_items
                         .iter()
                         .filter(|it| it.split_from.as_deref() == Some(&p_item.id))
                         .copied()
                         .collect();
 
-                    if split_children.len() == 2 {
+                    if split_children.len() >= 2 {
+                        emitted_split_parents.insert(p_item.id.as_str());
                         ops.push(DerivedOperation {
                             op: "split_clip".to_string(),
                             clip_id: p_item.id.clone(),
@@ -61,7 +64,7 @@ impl SnapshotDiffer {
                             out_frame: None,
                             record_frame: None,
                             duration_frames: None,
-                            new_ids: Some(vec![split_children[0].id.clone(), split_children[1].id.clone()]),
+                            new_ids: Some(split_children.iter().map(|c| c.id.clone()).collect()),
                             split_at_frame: Some(split_children[0].duration_frames),
                         });
                     } else {
@@ -82,13 +85,35 @@ impl SnapshotDiffer {
                 }
             }
 
-            // Check for additions, trims, and moves
+            // Build surviving predecessor maps to distinguish true moves from upstream insert/delete shifts
+            let p_surviving: Vec<&str> = p_items
+                .iter()
+                .filter(|it| c_map.contains_key(it.id.as_str()))
+                .map(|it| it.id.as_str())
+                .collect();
+            let c_surviving: Vec<&str> = c_items
+                .iter()
+                .filter(|it| p_map.contains_key(it.id.as_str()))
+                .map(|it| it.id.as_str())
+                .collect();
+
+            let mut p_prev_surviving: BTreeMap<&str, Option<&str>> = BTreeMap::new();
+            for (idx, id) in p_surviving.iter().enumerate() {
+                p_prev_surviving.insert(*id, idx.checked_sub(1).map(|i| p_surviving[i]));
+            }
+            let mut c_prev_surviving: BTreeMap<&str, Option<&str>> = BTreeMap::new();
+            for (idx, id) in c_surviving.iter().enumerate() {
+                c_prev_surviving.insert(*id, idx.checked_sub(1).map(|i| c_surviving[i]));
+            }
+
+            // Check for additions, trims, and true moves
             for c_item in &c_items {
                 match p_map.get(c_item.id.as_str()) {
                     None => {
-                        // If it's a child of a split, we already emitted split_clip
-                        if c_item.split_from.is_some() {
-                            continue;
+                        if let Some(parent_id) = c_item.split_from.as_deref() {
+                            if emitted_split_parents.contains(parent_id) {
+                                continue;
+                            }
                         }
                         ops.push(DerivedOperation {
                             op: "insert_clip".to_string(),
@@ -106,7 +131,9 @@ impl SnapshotDiffer {
                     }
                     Some(p_item) => {
                         // Check trim
-                        if p_item.in_frame != c_item.in_frame || p_item.out_frame != c_item.out_frame {
+                        if p_item.in_frame != c_item.in_frame
+                            || p_item.out_frame != c_item.out_frame
+                        {
                             ops.push(DerivedOperation {
                                 op: "trim_clip".to_string(),
                                 clip_id: c_item.id.clone(),
@@ -122,8 +149,10 @@ impl SnapshotDiffer {
                             });
                         }
 
-                        // Check move (neighbor changed)
-                        if p_item.after != c_item.after {
+                        // Check true move (relative order among surviving clips changed)
+                        if p_prev_surviving.get(c_item.id.as_str())
+                            != c_prev_surviving.get(c_item.id.as_str())
+                        {
                             ops.push(DerivedOperation {
                                 op: "move_clip".to_string(),
                                 clip_id: c_item.id.clone(),

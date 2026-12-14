@@ -2,4 +2,5 @@ target/
 __pycache__/
 *.pyc
 .DS_Store
-.vit/
+.v-git/
+.cache/

@@ -81,3 +81,26 @@ pub struct VaultAsset {
     pub file_size_bytes: u64,
     pub last_modified_timestamp: f64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RepoConfig {
+    pub version: u32,
+    pub user_name: String,
+    pub default_branch: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adapter: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_file: Option<String>,
+}
+
+impl Default for RepoConfig {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            user_name: "Editor".to_string(),
+            default_branch: "main".to_string(),
+            adapter: None,
+            project_file: None,
+        }
+    }
+}

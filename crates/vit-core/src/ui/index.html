@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>v-git — Version Control for Video Editors</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e232d;
+    --border: #2a303c;
+    --text: #e6e9ef;
+    --muted: #8b94a6;
+    --accent: #4f8cff;
+    --accent-hover: #3b76e8;
+    --green: #3ecf8e;
+    --amber: #f5a623;
+    --red: #f25f5c;
+    --purple: #9b72ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: 0.4px; }
+  .brand-badge {
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-weight: 700;
+  }
+  .branch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--green);
+    font-weight: 600;
+  }
+  .commit-bar { display: flex; gap: 8px; flex: 1; max-width: 520px; justify-content: flex-end; }
+  input[type="text"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    outline: none;
+    width: 100%;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  button.secondary:hover { background: #262c38; }
+  button.small { padding: 4px 9px; font-size: 11px; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 290px 1fr;
+    flex: 1;
+    overflow: hidden;
+  }
+  aside {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .branch-list { display: flex; flex-direction: column; gap: 6px; }
+  .branch-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    border: 1px solid transparent;
+    font-size: 13px;
+  }
+  .branch-item.active { border-color: var(--green); }
+  .branch-actions { display: flex; gap: 4px; }
+  .new-branch { display: flex; gap: 6px; margin-top: 8px; }
+
+  .vault-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .vault-asset {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
+
+  main {
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .timeline-tracks { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .track-row {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px;
+    min-height: 44px;
+  }
+  .track-label {
+    font-weight: 700;
+    font-size: 12px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .track-lane {
+    position: relative;
+    height: 32px;
+    background: #12151b;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .clip-block {
+    position: absolute;
+    top: 2px;
+    height: 28px;
+    background: linear-gradient(135deg, #356ad1, #274f9e);
+    border: 1px solid #639bff;
+    border-radius: 4px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .clip-block.audio {
+    background: linear-gradient(135deg, #218c67, #17664a);
+    border-color: #3ecf8e;
+  }
+
+  .split-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 960px) { .split-grid { grid-template-columns: 1fr; } }
+
+  .commit-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .commit-item {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .commit-item.selected { border-color: var(--accent); background: #1c2433; }
+  .commit-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; }
+  .op-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .op-item {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    border-left: 3px solid var(--accent);
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .op-insert_clip { border-left-color: var(--green); }
+  .op-remove_clip { border-left-color: var(--red); }
+  .op-trim_clip { border-left-color: var(--amber); }
+  .op-move_clip { border-left-color: var(--purple); }
+
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--panel-2);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: none;
+    z-index: 100;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">v-git</span>
+      <span id="project-title">Video Project</span>
+      <span class="branch-pill" id="head-pill">● main</span>
+    </div>
+    <div class="commit-bar">
+      <input type="text" id="commit-msg" placeholder="Commit message (save in Kdenlive first)..." />
+      <button onclick="commitCurrent()">Commit</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div>
+        <div class="section-title">Branches</div>
+        <div class="branch-list" id="branch-list"></div>
+        <div class="new-branch">
+          <input type="text" id="new-branch-name" placeholder="new-branch" />
+          <button class="secondary small" onclick="createBranch()">New</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">
+          <span>Media Vault</span>
+          <button class="secondary small" onclick="verifyVault()">Verify</button>
+        </div>
+        <div class="vault-card" id="vault-card">Loading vault...</div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <div class="section-title">
+          <span id="timeline-header">Timeline Preview</span>
+          <span class="mono" id="timeline-meta"></span>
+        </div>
+        <div class="timeline-tracks" id="timeline-tracks">
+          <div class="mono">Select or create a commit to preview the timeline.</div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card">
+          <div class="section-title">Commit History</div>
+          <div class="commit-list" id="commit-list"></div>
+        </div>
+        <div class="card">
+          <div class="section-title">Derived Operations (Diff)</div>
+          <div class="op-list" id="op-list">
+            <div class="mono">Select a commit to inspect operations.</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+<script>
+let state = { head: 'main', detached: false, branches: {}, commits: [], selectedCommit: null, busy: false };
+let toastTimer = null;
+
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isErr ? 'var(--red)' : 'var(--accent)';
+  el.style.display = 'block';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error || 'Request failed');
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function refresh() {
+  try {
+    const status = await api('/api/status');
+    state.head = status.head;
+    state.detached = Boolean(status.detached);
+    state.branches = status.branches;
+    const pillText = (status.detached ? '● detached: ' : '● ') + status.head + (status.dirty ? ' *' : '');
+    document.getElementById('head-pill').textContent = pillText;
+    document.getElementById('project-title').textContent = status.project_file || status.repo_name;
+
+    renderBranches();
+
+    const logData = await api('/api/log');
+    state.commits = logData.commits || [];
+    renderCommits();
+
+    if (state.commits.length > 0 && !state.selectedCommit) {
+      await selectCommit(state.commits[0].meta.id);
+    } else if (state.commits.length === 0) {
+      document.getElementById('timeline-header').textContent = 'Timeline Preview';
+      document.getElementById('timeline-meta').textContent = '';
+      const tracks = document.getElementById('timeline-tracks');
+      tracks.replaceChildren(el('div', 'mono', 'No commits yet on this branch.'));
+      document.getElementById('op-list').replaceChildren();
+    }
+
+    await loadVault();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function renderBranches() {
+  const list = document.getElementById('branch-list');
+  list.replaceChildren();
+  const names = Object.keys(state.branches);
+  if (names.length === 0) {
+    const row = el('div', 'branch-item active');
+    row.append(el('span', '', state.head), el('span', 'mono', 'empty'));
+    list.appendChild(row);
+    return;
+  }
+  for (const name of names) {
+    const isHead = !state.detached && name === state.head;
+    const row = el('div', 'branch-item' + (isHead ? ' active' : ''));
+    row.appendChild(el('span', '', (isHead ? '● ' : '') + name));
+
+    const actions = el('div', 'branch-actions');
+    if (!isHead) {
+      const sw = el('button', 'secondary small', 'Switch');
+      sw.addEventListener('click', () => checkoutBranch(name));
+      actions.append(sw);
+      if (!state.detached) {
+        const mg = el('button', 'secondary small', 'Merge');
+        mg.addEventListener('click', () => mergeBranch(name));
+        actions.append(mg);
+      }
+    }
+    row.appendChild(actions);
+    list.appendChild(row);
+  }
+}
+
+function renderCommits() {
+  const list = document.getElementById('commit-list');
+  list.replaceChildren();
+  for (const entry of state.commits) {
+    const m = entry.meta;
+    const div = el('div', 'commit-item' + (state.selectedCommit === m.id ? ' selected' : ''));
+    div.addEventListener('click', () => selectCommit(m.id));
+
+    const top = el('div', 'commit-top');
+    top.append(el('span', '', m.message), el('span', 'mono', m.id.slice(0, 10)));
+    const sub = el('div', 'mono', `${new Date(m.timestamp).toLocaleString()} · ${entry.ops.length} op(s)`);
+    div.append(top, sub);
+    list.appendChild(div);
+  }
+}
+
+async function selectCommit(cid) {
+  state.selectedCommit = cid;
+  renderCommits();
+
+  const entry = state.commits.find(c => c.meta.id === cid);
+  const opList = document.getElementById('op-list');
+  opList.replaceChildren();
+  if (entry && entry.ops.length > 0) {
+    for (const op of entry.ops) {
+      const div = el('div', `op-item op-${op.op}`);
+      div.append(
+        el('strong', '', `${op.op} · ${op.track}`),
+        el('span', 'mono', `clip=${op.clip_id.slice(0, 8)} after=${op.after ? op.after.slice(0, 8) : 'HEAD'}`)
+      );
+      opList.appendChild(div);
+    }
+  } else {
+    opList.appendChild(el('div', 'mono', 'No timeline changes in this commit.'));
+  }
+
+  try {
+    const snap = await api(`/api/snapshot/${encodeURIComponent(cid)}`);
+    renderTimeline(snap);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function renderTimeline(snap) {
+  document.getElementById('timeline-header').textContent = `Timeline: ${snap.timeline_name}`;
+  document.getElementById('timeline-meta').textContent = `${snap.frame_rate} fps`;
+  const container = document.getElementById('timeline-tracks');
+  container.replaceChildren();
+
+  let maxFrame = 1;
+  for (const t of Object.values(snap.tracks)) {
+    for (const it of t.items) {
+      maxFrame = Math.max(maxFrame, it.record_frame + it.duration_frames);
+    }
+  }
+
+  for (const [trackId, track] of Object.entries(snap.tracks)) {
+    const row = el('div', 'track-row');
+    const lane = el('div', 'track-lane');
+
+    for (const item of track.items) {
+      const leftPct = (item.record_frame / maxFrame) * 100;
+      const widthPct = Math.max(1.5, (item.duration_frames / maxFrame) * 100);
+      const block = el('div', 'clip-block' + (track.track_type === 'audio' ? ' audio' : ''), item.name);
+      block.style.left = leftPct + '%';
+      block.style.width = widthPct + '%';
+      block.title = `${item.name} (${item.duration_frames} frames, in=${item.in_frame}, out=${item.out_frame})`;
+      lane.appendChild(block);
+    }
+
+    row.append(el('div', 'track-label', trackId), lane);
+    container.appendChild(row);
+  }
+}
+
+async function loadVault() {
+  const v = await api('/api/vault');
+  const card = document.getElementById('vault-card');
+  card.replaceChildren();
+  const assets = Object.values(v.assets || {});
+  if (assets.length === 0) {
+    card.appendChild(el('div', 'mono', 'No media assets registered yet.'));
+    return;
+  }
+  const summary = el('div');
+  const strong = el('strong', '', String(assets.length));
+  summary.append(strong, document.createTextNode(' asset(s) indexed'));
+  card.appendChild(summary);
+
+  for (const a of assets) {
+    const item = el('div', 'vault-asset');
+    const fileName = a.file_path.split('/').pop() || a.file_path;
+    item.append(
+      el('span', '', fileName),
+      el('span', 'mono', `${a.hash.slice(0, 18)}… (${(a.file_size_bytes / 1048576).toFixed(1)} MB)`)
+    );
+    card.appendChild(item);
+  }
+}
+
+async function withBusy(fn) {
+  if (state.busy) return;
+  state.busy = true;
+  document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  try {
+    await fn();
+  } finally {
+    state.busy = false;
+    document.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  }
+}
+
+async function commitCurrent() {
+  const input = document.getElementById('commit-msg');
+  const message = input.value.trim();
+  if (!message) return toast('Enter a commit message first', true);
+  await withBusy(async () => {
+    try {
+      const res = await api('/api/commit', 'POST', { message });
+      input.value = '';
+      state.selectedCommit = res.commit_id;
+      toast(`Committed: ${message}`);
+      await refresh();
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+async function createBranch() {
+  const input = document.getElementById('new-branch-name');
+  const name = input.value.trim();
+  if (!name) return toast('Enter a branch name', true);
+  await withBusy(async () => {
+    try {
+      await api('/api/branch', 'POST', { name });
+      input.value = '';
+      toast(`Created branch '${name}'`);
+      await refresh();
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+async function checkoutBranch(target) {
+  await withBusy(async () => {
+    try {
+      await api('/api/checkout', 'POST', { target });
+      state.selectedCommit = null;
+      toast(`Switched to '${target}'`);
+      await refresh();
+    } catch (e) {
+      if (e.status === 409 && confirm(e.message + '\n\nDiscard uncommitted changes and switch anyway?')) {
+        try {
+          await api('/api/checkout', 'POST', { target, force: true });
+          state.selectedCommit = null;
+          toast(`Switched to '${target}'`);
+          await refresh();
+        } catch (e2) { toast(e2.message, true); }
+      } else {
+        toast(e.message, true);
+      }
+    }
+  });
+}
+
+async function mergeBranch(branch) {
+  await withBusy(async () => {
+    try {
+      const res = await api('/api/merge', 'POST', { branch });
+      state.selectedCommit = res.commit_id;
+      toast(`Merged '${branch}' into ${state.head}`);
+      await refresh();
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+async function verifyVault() {
+  await withBusy(async () => {
+    try {
+      const res = await api('/api/vault/verify', 'POST', {});
+      if (res.broken.length === 0) toast('All vault media references verified intact!');
+      else toast(`Broken media: ${res.broken.map(([, msg]) => msg).join('; ')}`, true);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+refresh();
+</script>
+</body>
+</html>
