@@ -355,6 +355,18 @@ impl Repository {
             .join("snapshot.json");
         let content = fs::read_to_string(&p)
             .with_context(|| format!("Cannot load snapshot for commit: {}", commit_id))?;
+
+        let meta = self.load_meta(commit_id)?;
+        let actual_hash = format!("blake3:{}", blake3::hash(content.as_bytes()).to_hex());
+        if meta.snapshot_hash != actual_hash {
+            bail!(
+                "Snapshot corruption detected for commit '{}': expected {}, got {}",
+                commit_id,
+                meta.snapshot_hash,
+                actual_hash
+            );
+        }
+
         let snapshot: Snapshot = serde_json::from_str(&content)?;
         Ok(snapshot)
     }
@@ -674,6 +686,30 @@ mod tests {
 
         let anc = repo.find_common_ancestor(&c2, &c3).unwrap();
         assert_eq!(anc, c1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_load_snapshot_detects_corruption() {
+        let dir = std::env::temp_dir().join(format!("vit_corrupt_test_{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let repo = Repository::init(&dir, None, None).unwrap();
+
+        let cid = repo.commit("c1", empty_snap("t1"), None).unwrap();
+        assert!(repo.load_snapshot(&cid).is_ok());
+
+        // Tamper with snapshot.json on disk
+        let snap_path = repo
+            .vit_dir
+            .join("versions")
+            .join(&cid)
+            .join("snapshot.json");
+        let tampered = serde_json::to_string_pretty(&empty_snap("tampered")).unwrap();
+        fs::write(&snap_path, tampered).unwrap();
+
+        let err = repo.load_snapshot(&cid).unwrap_err();
+        assert!(err.to_string().contains("Snapshot corruption detected"));
+
         let _ = fs::remove_dir_all(&dir);
     }
 }
